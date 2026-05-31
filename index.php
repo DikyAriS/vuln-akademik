@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = $_POST['username'];
     $password = $_POST['password'];
 
-    // Query rentan: parameter langsung dimasukkan ke string SQL
+    // 🔥 SQL Injection: parameter langsung disisipkan ke query
     $query = "SELECT * FROM users WHERE username = '$username' AND password = '$password'";
     $result = mysqli_query($conn, $query);
 
@@ -30,17 +30,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Login - Sistem Akademik</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Sistem Informasi Akademik</title>
+    <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <h2>Login Sistem Informasi Akademik</h2>
-    <?php if ($error) echo "<p style='color:red;'>$error</p>"; ?>
-    <form method="POST">
-        <label>Username:</label><br>
-        <input type="text" name="username" required><br>
-        <label>Password:</label><br>
-        <input type="password" name="password" required><br><br>
-        <button type="submit">Masuk</button>
-    </form>
+<body class="login-page">
+<div class="login-container">
+    <div class="login-card">
+        <div class="logo-area">
+            <h1>🎓 Universitas Siber</h1>
+            <p>Sistem Informasi Akademik Terpadu</p>
+        </div>
+        <?php if ($error): ?>
+            <div class="alert"><?= $error; ?></div>
+        <?php endif; ?>
+        <form method="POST">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" placeholder="Masukkan username" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="Masukkan password" required>
+            </div>
+            <button type="submit" class="btn-login">Masuk</button>
+        </form>
+        <div class="login-footer">
+            <small>&copy; 2025 Universitas Siber. All rights reserved.</small>
+        </div>
+    </div>
+</div>
 </body>
 </html>

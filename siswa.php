@@ -7,53 +7,114 @@ if (!isset($_SESSION['username'])) {
 require 'config.php';
 
 $search = isset($_GET['search']) ? $_GET['search'] : '';
-$students = [];
+$page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+$limit = 10;
+$offset = ($page - 1) * $limit;
 
-// Query rentan dengan LIKE
+$students = [];
+$total_rows = 0;
+$total_pages = 1; // inisialisasi default
+
+// 🔥 SQL Injection: input search langsung di-query tanpa sanitasi
 if (!empty($search)) {
+    // Hanya satu query, tanpa count, tanpa paginasi
     $query = "SELECT * FROM students WHERE name LIKE '%$search%' OR nim LIKE '%$search%'";
-} else {
-    $query = "SELECT * FROM students";
-}
-$result = mysqli_query($conn, $query);
-if ($result) {
-    while ($row = mysqli_fetch_assoc($result)) {
-        $students[] = $row;
+    $result = mysqli_query($conn, $query);
+    if ($result) {
+        while ($row = mysqli_fetch_assoc($result)) {
+            $students[] = $row;
+        }
     }
+    // Tidak ada query count -> tidak error
+    $total_pages = 1; // paginasi tidak ditampilkan
+} else {
+    // Tanpa pencarian: query aman dengan limit & count
+    $query = "SELECT * FROM students LIMIT $limit OFFSET $offset";
+    $count_query = "SELECT COUNT(*) as total FROM students";
+
+    $result = mysqli_query($conn, $query);
+    if ($result) {
+        while ($row = mysqli_fetch_assoc($result)) {
+            $students[] = $row;
+        }
+    }
+
+    $count_res = mysqli_query($conn, $count_query);
+    $total_rows = mysqli_fetch_assoc($count_res)['total'];
+    $total_pages = ceil($total_rows / $limit);
 }
 ?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daftar Mahasiswa</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <h2>Daftar Mahasiswa</h2>
-    <p><a href="dashboard.php">← Dashboard</a></p>
-    
-    <form method="GET" action="">
-        <input type="text" name="search" placeholder="Cari nama atau NIM" value="<?= $search; ?>">
-        <button type="submit">Cari</button>
-    </form>
+<div class="app-container">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🎓 US</h2>
+            <p>Akademik</p>
+        </div>
+        <nav>
+            <a href="dashboard.php">📊 Dashboard</a>
+            <a href="siswa.php" class="active">📋 Mahasiswa</a>
+            <a href="logout.php" class="logout-link">🚪 Logout</a>
+        </nav>
+    </aside>
+    <main class="main-content">
+        <header class="topbar">
+            <h1>Daftar Mahasiswa</h1>
+            <div class="user-info">
+                <span>👤 <?= $_SESSION['username']; ?></span>
+            </div>
+        </header>
 
-    <!-- Reflected XSS: keyword langsung dicetak tanpa sanitasi -->
-    <?php if (!empty($search)): ?>
-        <p>Hasil pencarian untuk: <?= $search; ?></p>
-    <?php endif; ?>
+        <div class="toolbar">
+            <form method="GET" action="" class="search-form">
+                <input type="text" name="search" placeholder="Cari nama atau NIM..." value="<?= $search; ?>">
+                <button type="submit">Cari</button>
+            </form>
+            <a href="siswa_tambah.php" class="btn btn-primary">+ Tambah Mahasiswa</a>
+        </div>
 
-    <table border="1" cellpadding="5" cellspacing="0">
-        <tr>
-            <th>NIM</th><th>Nama</th><th>Prodi</th><th>Aksi</th>
-        </tr>
-        <?php foreach ($students as $s): ?>
-        <tr>
-            <td><?= $s['nim']; ?></td>
-            <td><?= $s['name']; ?></td>
-            <td><?= $s['prodi']; ?></td>
-            <td><a href="detail.php?id=<?= $s['id']; ?>">Detail</a></td>
-        </tr>
-        <?php endforeach; ?>
-    </table>
+        <!-- 🔥 Reflected XSS: keyword langsung dicetak tanpa sanitasi -->
+        <?php if (!empty($search)): ?>
+            <div class="search-info">Hasil pencarian untuk: <strong><?= $search; ?></strong></div>
+        <?php endif; ?>
+
+        <table class="data-table">
+            <thead>
+                <tr><th>NIM</th><th>Nama</th><th>Prodi</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+            <?php foreach ($students as $s): ?>
+                <tr>
+                    <td data-label="NIM"><?= $s['nim']; ?></td>
+                    <td data-label="Nama"><?= $s['name']; ?></td>
+                    <td data-label="Prodi"><?= $s['prodi']; ?></td>
+                    <td data-label="Aksi">
+                        <a href="detail.php?id=<?= $s['id']; ?>" class="btn btn-sm">Detail</a>
+                        <a href="siswa_edit.php?id=<?= $s['id']; ?>" class="btn btn-sm btn-warning">Edit</a>
+                        <a href="siswa_hapus.php?id=<?= $s['id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Yakin hapus?')">Hapus</a>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <!-- Pagination hanya tampil jika tidak ada pencarian -->
+        <?php if (empty($search)): ?>
+        <div class="pagination">
+            <?php for($i=1; $i<=$total_pages; $i++): ?>
+                <a href="?page=<?= $i; ?>" class="<?= ($i==$page)?'active':''; ?>"><?= $i; ?></a>
+            <?php endfor; ?>
+        </div>
+        <?php endif; ?>
+    </main>
+</div>
 </body>
 </html>
